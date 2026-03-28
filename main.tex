@@ -2,41 +2,90 @@
 \usepackage{circuitikz}
 \usepackage{amsmath}
 
+% 2026年大学生电子设计竞赛A题 - 多功能信号分析仪
+% 核心电路：二阶有源带通滤波器（TL084）+ 信号调理电路
+% 中心频率 f0=100Hz，带宽 BW<=40Hz，Q>=2.5
+
 \begin{document}
 
-\begin{circuitikz}[american, scale=1.2]
+% ============================================================
+% 电路1：二阶有源带通滤波器（多路反馈型 MFB，TL084）
+% 设计参数：f0=100Hz, Q=2.5, BW=40Hz
+% R1=R2=16kΩ, R3=160kΩ, C1=C2=100nF
+% ============================================================
+\begin{circuitikz}[american, scale=1.1, font=\small]
 
-  % === 输入信号 ===
-  \draw (0,0) node[left] {$V_{in}$} to[short, o-] (1,0);
+  \draw
+    % 输入
+    (0,0) node[left]{$V_{in}$} to[short, o-] (0.5,0)
+    to[R, l=$R_1$\,\footnotesize{16\,k$\Omega$}] (3,0) coordinate(n1)
+    to[R, l=$R_2$\,\footnotesize{16\,k$\Omega$}] (5.5,0) coordinate(n2);
 
-  % === 输入滤波电容 ===
-  \draw (1,0) to[C, l=$C_1$\,\footnotesize{0.1\,$\mu$F}] (1,-2) node[ground]{};
+  % C1 从 n1 到地
+  \draw (n1) to[C, l=$C_1$\,\footnotesize{100\,nF}] (n1 |- 0,-2.5) node[ground]{};
 
-  % === 第一级：同相放大器 ===
-  \draw (1,0) to[R, l=$R_1$\,\footnotesize{10\,k$\Omega$}] (3,0);
-  \draw (3,0) node[op amp, anchor=+] (oa1) {};
-  \draw (oa1.-) -- ++(0,-1) coordinate (fb1)
-        to[R, l_=$R_2$\,\footnotesize{10\,k$\Omega$}] (fb1 -| oa1.out)
-        -- (oa1.out);
-  \draw (fb1) to[R, l_=$R_3$\,\footnotesize{10\,k$\Omega$}] ++(0,-1.5) node[ground]{};
-  \draw (oa1.out) to[short] ++(0.5,0) node[right] (mid1) {};
+  % 运放
+  \draw (5.5,0) node[op amp, anchor=+](oa){TL084};
 
-  % === 第二级：有源低通滤波器（Sallen-Key） ===
-  \draw (oa1.out) ++(0.5,0) to[R, l=$R_4$\,\footnotesize{10\,k$\Omega$}] ++(2,0)
-        coordinate (sk1)
-        to[R, l=$R_5$\,\footnotesize{10\,k$\Omega$}] ++(2,0)
-        coordinate (sk2);
-  \draw (sk1) to[C, l=$C_2$\,\footnotesize{10\,nF}] (sk1 |- 0,-3) node[ground]{};
-  \draw (sk2) node[op amp, anchor=+] (oa2) {};
-  \draw (oa2.-) -- ++(0,-1.2) -| (oa2.out);
-  \draw (sk2) to[C, l_=$C_3$\,\footnotesize{10\,nF}] (sk2 |- oa2.out) -- (oa2.out);
-  \draw (oa2.out) to[short] ++(0.5,0) coordinate (out1);
+  % 反相输入接地通过 R3
+  \draw (oa.-) -- ++(-0.2,0) coordinate(nm)
+        to[R, l_=$R_3$\,\footnotesize{160\,k$\Omega$}] (nm |- 0,-2.5) node[ground]{};
 
-  % === 第三级：峰值检波器 ===
-  \draw (out1) to[D, l=$D_1$\,\footnotesize{1N4148}] ++(2,0) coordinate (peak);
-  \draw (peak) to[C, l=$C_4$\,\footnotesize{1\,$\mu$F}] (peak |- 0,-3) node[ground]{};
-  \draw (peak) to[R, l=$R_6$\,\footnotesize{100\,k$\Omega$}] (peak |- 0,-3) node[ground]{};
-  \draw (peak) to[short, -o] ++(1,0) node[right] {$V_{out}$};
+  % C2 反馈（输出到反相输入）
+  \draw (oa.out) to[short] ++(0.3,0) coordinate(vout)
+        to[C, l=$C_2$\,\footnotesize{100\,nF}] (nm|-oa.out) -- (nm);
+
+  % 输出
+  \draw (vout) to[short, -o] ++(0.5,0) node[right]{$V_{out}$};
+
+  % 电源引脚标注
+  \draw (oa.up) -- ++(0,0.4) node[above]{\footnotesize{$+15\text{V}$}};
+  \draw (oa.down) -- ++(0,-0.4) node[below]{\footnotesize{$-15\text{V}$}};
+
+  % 标题
+  \node[below, align=center] at (4,-3.5)
+    {\textbf{图1}\quad 二阶有源带通滤波器（MFB型）\\
+     $f_0=100\,\text{Hz}$，$\text{BW}\leq40\,\text{Hz}$，$Q=2.5$};
+
+\end{circuitikz}
+
+\vspace{2em}
+
+% ============================================================
+% 电路2：信号调理电路（将±信号调整到 0~3V 供 STM32 ADC）
+% 加法器偏置：Vout = 0.5*Vin + 1.5V，使 ±3V 输入映射到 0~3V
+% ============================================================
+\begin{circuitikz}[american, scale=1.1, font=\small]
+
+  \draw
+    % 输入信号
+    (0,2) node[left]{$V_{sig}$} to[R, l=$R_4$\,\footnotesize{10\,k$\Omega$}, o-] (3,2)
+    coordinate(np);
+
+  % 偏置电压 1.5V
+  \draw (0,0) node[left]{\footnotesize{$V_{ref}$\,1.5\,V}}
+    to[R, l=$R_5$\,\footnotesize{10\,k$\Omega$}, o-] (3,0) -- (np);
+
+  % 运放同相加法器
+  \draw (np) node[op amp, anchor=+](oa2){TL084};
+  \draw (oa2.-) -- ++(0,-1) -| (oa2.out);  % 电压跟随
+
+  % 输出限流电阻 + 保护二极管
+  \draw (oa2.out) to[R, l=$R_6$\,\footnotesize{1\,k$\Omega$}] ++(2,0)
+    coordinate(adc) to[short, -o] ++(0.5,0)
+    node[right]{\footnotesize{To STM32 ADC\\(0\textasciitilde3\,V)}};
+
+  % 钳位二极管
+  \draw (adc) to[D, l=$D_1$] ++(0,1.2) node[vcc]{\footnotesize{3.3V}};
+  \draw (adc) to[D, l_=$D_2$] ++(0,-1.2) node[ground]{};
+
+  % 电源
+  \draw (oa2.up) -- ++(0,0.4) node[above]{\footnotesize{$+15\text{V}$}};
+  \draw (oa2.down) -- ++(0,-0.4) node[below]{\footnotesize{$-15\text{V}$}};
+
+  \node[below, align=center] at (4,-2.2)
+    {\textbf{图2}\quad 信号调理电路（偏置+钳位保护）\\
+     输入 $\pm3\,\text{V}$ $\rightarrow$ 输出 $0\sim3\,\text{V}$};
 
 \end{circuitikz}
 

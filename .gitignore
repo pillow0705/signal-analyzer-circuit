@@ -1,6 +1,6 @@
 *.aux
 *.log
-*.pdf
+## *.pdf  # allow compiled output
 *.synctex.gz
 *.fls
 *.fdb_latexmk
