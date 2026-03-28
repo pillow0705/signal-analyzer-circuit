@@ -1,0 +1,43 @@
+\documentclass[border=10pt]{standalone}
+\usepackage{circuitikz}
+\usepackage{amsmath}
+
+\begin{document}
+
+\begin{circuitikz}[american, scale=1.2]
+
+  % === 输入信号 ===
+  \draw (0,0) node[left] {$V_{in}$} to[short, o-] (1,0);
+
+  % === 输入滤波电容 ===
+  \draw (1,0) to[C, l=$C_1$\,\footnotesize{0.1\,$\mu$F}] (1,-2) node[ground]{};
+
+  % === 第一级：同相放大器 ===
+  \draw (1,0) to[R, l=$R_1$\,\footnotesize{10\,k$\Omega$}] (3,0);
+  \draw (3,0) node[op amp, anchor=+] (oa1) {};
+  \draw (oa1.-) -- ++(0,-1) coordinate (fb1)
+        to[R, l_=$R_2$\,\footnotesize{10\,k$\Omega$}] (fb1 -| oa1.out)
+        -- (oa1.out);
+  \draw (fb1) to[R, l_=$R_3$\,\footnotesize{10\,k$\Omega$}] ++(0,-1.5) node[ground]{};
+  \draw (oa1.out) to[short] ++(0.5,0) node[right] (mid1) {};
+
+  % === 第二级：有源低通滤波器（Sallen-Key） ===
+  \draw (oa1.out) ++(0.5,0) to[R, l=$R_4$\,\footnotesize{10\,k$\Omega$}] ++(2,0)
+        coordinate (sk1)
+        to[R, l=$R_5$\,\footnotesize{10\,k$\Omega$}] ++(2,0)
+        coordinate (sk2);
+  \draw (sk1) to[C, l=$C_2$\,\footnotesize{10\,nF}] (sk1 |- 0,-3) node[ground]{};
+  \draw (sk2) node[op amp, anchor=+] (oa2) {};
+  \draw (oa2.-) -- ++(0,-1.2) -| (oa2.out);
+  \draw (sk2) to[C, l_=$C_3$\,\footnotesize{10\,nF}] (sk2 |- oa2.out) -- (oa2.out);
+  \draw (oa2.out) to[short] ++(0.5,0) coordinate (out1);
+
+  % === 第三级：峰值检波器 ===
+  \draw (out1) to[D, l=$D_1$\,\footnotesize{1N4148}] ++(2,0) coordinate (peak);
+  \draw (peak) to[C, l=$C_4$\,\footnotesize{1\,$\mu$F}] (peak |- 0,-3) node[ground]{};
+  \draw (peak) to[R, l=$R_6$\,\footnotesize{100\,k$\Omega$}] (peak |- 0,-3) node[ground]{};
+  \draw (peak) to[short, -o] ++(1,0) node[right] {$V_{out}$};
+
+\end{circuitikz}
+
+\end{document}
